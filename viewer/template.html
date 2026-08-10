@@ -151,6 +151,38 @@
     .month-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
     .tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; color: #315daf; background: var(--brand-soft); font-size: 11px; font-weight: 700; }
     .source-note { margin-top: 20px; color: var(--muted); font-size: 12px; }
+    .special-view[hidden] { display: none !important; }
+    .special-view { padding-bottom: 30px; }
+    .result-summary { margin: -8px 0 18px; color: var(--muted); }
+    .work-id-button {
+      display: inline;
+      margin: 0 2px;
+      padding: 1px 6px;
+      border: 0;
+      border-radius: 6px;
+      color: #285bb7;
+      background: #e8efff;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: .92em;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    .work-id-button:hover { background: #d8e4ff; text-decoration: underline; }
+    .back-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #315daf;
+      background: #fff;
+      cursor: pointer;
+    }
+    .trace-group { margin-bottom: 25px; }
+    .trace-group-title { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; font-size: 15px; }
+    .trace-group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
     @media (max-width: 1020px) {
       .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -215,6 +247,25 @@
       </header>
 
       <div class="content">
+        <section id="search-results" class="special-view" hidden aria-labelledby="search-title" aria-live="polite">
+          <div class="view-heading">
+            <p class="eyebrow">SEARCH</p>
+            <h2 id="search-title">搜索结果</h2>
+          </div>
+          <p id="search-summary" class="result-summary"></p>
+          <div id="search-result-list" class="record-grid"></div>
+        </section>
+
+        <section id="trace-view" class="special-view" hidden aria-labelledby="trace-title">
+          <button id="trace-back" class="back-button" type="button">← 返回</button>
+          <div class="view-heading">
+            <p class="eyebrow">SESSION TRACE</p>
+            <h2 id="trace-title" tabindex="-1">会话溯源</h2>
+            <p>同一个工作记录 ID 在不同记忆文件中产生的全部记录。</p>
+          </div>
+          <div id="trace-content"></div>
+        </section>
+
         <section id="view-overview" class="view" aria-labelledby="overview-title">
           <div class="view-heading">
             <p class="eyebrow">MEMORY OVERVIEW</p>
@@ -324,6 +375,21 @@
       return parseSections(file.content).filter(section => section.level === 2 && !isTemplateEmpty(section.body));
     }
 
+    function extractWorkIds(text) {
+      return Array.from(new Set(String(text || '').match(/\b\d{8}-\d{6}-[A-Za-z0-9_-]+\b/g) || []));
+    }
+
+    function makeRecord(category, path, section) {
+      const text = section.body || section.raw || '';
+      return {
+        category,
+        path,
+        title: section.title || '未结构化记录',
+        text,
+        workIds: extractWorkIds(`${section.title}\n${text}`)
+      };
+    }
+
     function buildMemoryModel(payload) {
       const currentFile = getFile(payload, 'current');
       const decisionFile = getFile(payload, 'decisions');
@@ -347,17 +413,17 @@
 
       const allRecords = [];
       for (const section of currentSections) {
-        allRecords.push({ category: 'current', path: currentFile.path, title: section.title, text: section.body, workIds: [] });
+        allRecords.push(makeRecord('current', currentFile.path, section));
       }
       for (const section of decisions) {
-        allRecords.push({ category: 'decisions', path: decisionFile.path, title: section.title, text: section.body, workIds: [] });
+        allRecords.push(makeRecord('decisions', decisionFile.path, section));
       }
       for (const section of facts) {
-        allRecords.push({ category: 'facts', path: factFile.path, title: section.title, text: section.body, workIds: [] });
+        allRecords.push(makeRecord('facts', factFile.path, section));
       }
       for (const month of history) {
         for (const section of month.entries) {
-          allRecords.push({ category: 'history', path: month.path, title: section.title, text: section.body, workIds: [] });
+          allRecords.push(makeRecord('history', month.path, section));
         }
       }
 
@@ -407,13 +473,35 @@
         const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
         if (bullet) {
           if (!list) { list = createElement('ul'); container.appendChild(list); }
-          list.appendChild(createElement('li', '', bullet[1]));
+          const item = createElement('li');
+          appendTextWithWorkIds(item, bullet[1]);
+          list.appendChild(item);
           continue;
         }
         flushList();
-        if (line.trim()) container.appendChild(createElement('p', '', line));
+        if (line.trim()) {
+          const paragraph = createElement('p');
+          appendTextWithWorkIds(paragraph, line);
+          container.appendChild(paragraph);
+        }
       }
       flushCode();
+    }
+
+    function appendTextWithWorkIds(container, text) {
+      const pattern = /\b\d{8}-\d{6}-[A-Za-z0-9_-]+\b/g;
+      let cursor = 0;
+      let match;
+      while ((match = pattern.exec(String(text))) !== null) {
+        if (match.index > cursor) container.appendChild(document.createTextNode(String(text).slice(cursor, match.index)));
+        const button = createElement('button', 'work-id-button', match[0]);
+        button.type = 'button';
+        button.dataset.workId = match[0];
+        button.setAttribute('aria-label', `追溯工作记录 ${match[0]}`);
+        container.appendChild(button);
+        cursor = match.index + match[0].length;
+      }
+      if (cursor < String(text).length) container.appendChild(document.createTextNode(String(text).slice(cursor)));
     }
 
     function emptyState(container, message) {
@@ -527,12 +615,92 @@
     }
 
     function setActiveView(name) {
+      window.memoryViewerActiveView = name;
+      document.getElementById('search-results').hidden = true;
+      document.getElementById('trace-view').hidden = true;
       document.querySelectorAll('.view').forEach(view => { view.hidden = view.id !== `view-${name}`; });
       document.querySelectorAll('[data-view]').forEach(button => {
         button.classList.toggle('is-active', button.dataset.view === name);
         button.setAttribute('aria-current', button.dataset.view === name ? 'page' : 'false');
       });
       window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function normalizeSearchText(value) {
+      return String(value || '').normalize('NFKC').toLocaleLowerCase('zh-CN');
+    }
+
+    function filterRecords(query, records) {
+      const needle = normalizeSearchText(query).trim();
+      return needle ? records.filter(record => normalizeSearchText(
+        [record.title, record.text, record.path, ...record.workIds].join('\n')
+      ).includes(needle)) : [];
+    }
+
+    function recordToCard(record) {
+      return renderSectionCard(
+        { title: record.title, body: record.text },
+        record.category,
+        record.path
+      );
+    }
+
+    function showSearchResults(query) {
+      const resultsView = document.getElementById('search-results');
+      const resultList = document.getElementById('search-result-list');
+      const summary = document.getElementById('search-summary');
+      const trimmed = String(query || '').trim();
+      if (!trimmed) {
+        resultsView.hidden = true;
+        document.querySelectorAll('.view').forEach(view => {
+          view.hidden = view.id !== `view-${window.memoryViewerActiveView || 'overview'}`;
+        });
+        return;
+      }
+
+      const results = filterRecords(trimmed, window.memoryViewerModel.allRecords);
+      document.querySelectorAll('.view').forEach(view => { view.hidden = true; });
+      document.getElementById('trace-view').hidden = true;
+      resultsView.hidden = false;
+      summary.textContent = results.length
+        ? `找到 ${results.length} 条与“${trimmed}”相关的记忆`
+        : '没有找到相关记忆';
+      resultList.replaceChildren(...results.map(recordToCard));
+      if (!results.length) resultList.appendChild(createElement('div', 'empty-state', '换一个关键词、路径或工作记录 ID 试试。'));
+    }
+
+    function showTrace(workId) {
+      const records = window.memoryViewerModel.allRecords.filter(record => record.workIds.includes(workId));
+      const traceView = document.getElementById('trace-view');
+      const traceContent = document.getElementById('trace-content');
+      document.querySelectorAll('.view').forEach(view => { view.hidden = true; });
+      document.getElementById('search-results').hidden = true;
+      traceContent.replaceChildren();
+
+      for (const category of ['current', 'decisions', 'facts', 'history']) {
+        const categoryRecords = records.filter(record => record.category === category);
+        if (!categoryRecords.length) continue;
+        const group = createElement('section', 'trace-group');
+        group.appendChild(createElement('h3', 'trace-group-title', CATEGORY_LABELS[category]));
+        const grid = createElement('div', 'record-grid');
+        for (const record of categoryRecords) grid.appendChild(recordToCard(record));
+        group.appendChild(grid);
+        traceContent.appendChild(group);
+      }
+      if (!records.length) traceContent.appendChild(createElement('div', 'empty-state', '没有找到该工作记录 ID 的关联内容'));
+
+      const title = document.getElementById('trace-title');
+      title.textContent = `工作记录 ${workId}`;
+      traceView.hidden = false;
+      title.focus();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function closeTrace() {
+      document.getElementById('trace-view').hidden = true;
+      const query = document.getElementById('global-search').value;
+      if (query.trim()) showSearchResults(query);
+      else setActiveView(window.memoryViewerActiveView || 'overview');
     }
 
     function initialize() {
@@ -549,6 +717,19 @@
       renderHistoryTimeline(model.history);
       document.querySelectorAll('[data-view]').forEach(button => {
         button.addEventListener('click', () => setActiveView(button.dataset.view));
+      });
+      let searchTimer;
+      document.getElementById('global-search').addEventListener('input', event => {
+        window.clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(() => showSearchResults(event.target.value), 120);
+      });
+      document.addEventListener('click', event => {
+        const workIdButton = event.target.closest('[data-work-id]');
+        if (workIdButton) showTrace(workIdButton.dataset.workId);
+      });
+      document.getElementById('trace-back').addEventListener('click', closeTrace);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !document.getElementById('trace-view').hidden) closeTrace();
       });
       setActiveView('overview');
     }
