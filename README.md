@@ -19,6 +19,21 @@
 
 每次新会话会使用一个统一的“工作记录 ID”关联当前状态、决定、事实和月度历史。智能体能够获取软件原生会话 ID 时也会记录，便于进一步追溯。
 
+## 记忆查看页面
+
+Windows 用户双击 `打开记忆页面.cmd`，程序会读取当前项目最新的 `memory/`，生成 `memory-viewer.html` 并自动打开。生成过程不启动后台服务，页面打开后可以断网使用。
+
+页面提供：
+
+- 当前目标、决定数量、事实数量和最近会话总览。
+- 当前状态、重要决定、已验证事实和历史时间线。
+- 全文搜索，可搜索普通文字、文件路径、工作记录 ID 和原生会话 ID。
+- 点击工作记录 ID，集中查看同一次会话在不同记忆文件中的相关记录。
+
+页面只读，不会修改或删除记忆文件。每次双击都会重新生成，因此显示的是启动时最新的记忆内容。`memory-viewer.html` 是本机生成文件，不会提交到 Git。
+
+如果页面生成失败，启动窗口会保留并显示错误。请确认项目中同时存在 `memory/`、`scripts/build-memory-viewer.ps1` 和 `viewer/template.html`。
+
 ## 复制后的结构
 
 ```text
@@ -27,6 +42,12 @@
 ├─ CLAUDE.md              # 由你维护，只添加记忆入口片段
 ├─ GEMINI.md              # 由你维护，只添加记忆入口片段
 ├─ MEMORY_RULES.md        # 所有智能体共用的记忆规则
+├─ 打开记忆页面.cmd       # Windows 一键生成并打开页面
+├─ scripts/
+│  └─ build-memory-viewer.ps1
+├─ viewer/
+│  └─ template.html
+├─ memory-viewer.html     # 自动生成，不提交到 Git
 └─ memory/
    ├─ README.md
    ├─ current.md

@@ -37,7 +37,7 @@ function New-MemoryFileRecord(
 function Get-MemoryPayload([string]$ProjectRoot) {
     $memoryRoot = Join-Path $ProjectRoot 'memory'
     if (-not (Test-Path -LiteralPath $memoryRoot -PathType Container)) {
-        throw "未找到记忆目录：$memoryRoot"
+        throw "MEMORY_DIR_NOT_FOUND: $memoryRoot"
     }
 
     $files = [Collections.ArrayList]::new()
@@ -127,13 +127,13 @@ try {
     $installationRoot = Split-Path -Parent $PSScriptRoot
     $templatePath = Join-Path $installationRoot 'viewer\template.html'
     if (-not (Test-Path -LiteralPath $templatePath -PathType Leaf)) {
-        throw "未找到页面模板：$templatePath"
+        throw "VIEWER_TEMPLATE_NOT_FOUND: $templatePath"
     }
 
     $template = Read-Utf8File $templatePath
     $token = '__MEMORY_DATA_JSON__'
     if ([regex]::Matches($template, [regex]::Escape($token)).Count -ne 1) {
-        throw "页面模板必须包含且只包含一个数据占位符：$token"
+        throw "MEMORY_DATA_TOKEN_INVALID: $token"
     }
 
     $payload = Get-MemoryPayload $ProjectRoot
@@ -145,7 +145,7 @@ try {
         Start-Process -FilePath $OutputPath
     }
 
-    Write-Output "记忆页面已生成：$OutputPath"
+    Write-Output "Memory viewer generated: $OutputPath"
     exit 0
 }
 catch {
