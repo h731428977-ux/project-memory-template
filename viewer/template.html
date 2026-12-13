@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>项目记忆</title>
+  <style>
+    :root {
+      --ink: #172238;
+      --muted: #66738a;
+      --line: #dfe5ef;
+      --panel: #ffffff;
+      --canvas: #f3f6fb;
+      --nav: #18243d;
+      --nav-soft: #2a3b60;
+      --brand: #3f6fdd;
+      --brand-soft: #eaf0ff;
+      --success: #247c62;
+      --warning: #a06420;
+      --shadow: 0 12px 32px rgba(39, 55, 86, .08);
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--canvas); color: var(--ink); }
+    body { margin: 0; min-width: 0; }
+    button, input { font: inherit; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #9bb8ff; outline-offset: 2px; }
+
+    .app-shell { min-height: 100vh; display: grid; grid-template-columns: 238px minmax(0, 1fr); }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 28px 18px;
+      color: #fff;
+      background: linear-gradient(180deg, #18243d 0%, #111a2e 100%);
+      overflow-y: auto;
+    }
+    .brand { display: flex; gap: 12px; align-items: center; margin: 0 8px 30px; }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #7198f5, #3f6fdd);
+      box-shadow: 0 9px 24px rgba(48, 94, 201, .35);
+      font-weight: 800;
+    }
+    .brand strong { display: block; font-size: 16px; }
+    .brand span { color: #aebbd2; font-size: 12px; }
+    .nav-label { margin: 0 10px 10px; color: #8291ad; font-size: 11px; letter-spacing: .12em; }
+    .nav-list { display: grid; gap: 6px; }
+    .nav-button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 9px;
+      color: #cbd4e5;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    .nav-button:hover { color: #fff; background: rgba(255,255,255,.07); }
+    .nav-button.is-active { color: #fff; background: var(--nav-soft); box-shadow: inset 3px 0 #78a0ff; }
+    .nav-icon { width: 24px; color: #91acf0; text-align: center; }
+
+    .main { min-width: 0; padding: 0 34px 48px; }
+    .topbar {
+      min-height: 92px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .project-title { min-width: 0; }
+    .project-title h1 { margin: 0 0 6px; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.2; }
+    .project-title p { margin: 0; color: var(--muted); font-size: 13px; }
+    .search-wrap { width: min(360px, 42vw); position: relative; }
+    .search-wrap span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #7b879c; }
+    .search-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 16px 0 40px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 4px 14px rgba(39,55,86,.04);
+    }
+    .search-input::placeholder { color: #98a2b4; }
+
+    .content { width: min(1180px, 100%); margin: 0 auto; padding-top: 30px; }
+    .view[hidden] { display: none !important; }
+    .view-heading { margin-bottom: 22px; }
+    .eyebrow { margin: 0 0 7px; color: var(--brand); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+    .view-heading h2 { margin: 0 0 7px; font-size: 23px; }
+    .view-heading p { margin: 0; color: var(--muted); }
+
+    .metric-grid { display: grid; grid-template-columns: minmax(240px, 1.7fr) repeat(3, minmax(140px, 1fr)); gap: 16px; }
+    .metric-card, .panel, .record-card {
+      border: 1px solid rgba(214, 222, 235, .9);
+      border-radius: 15px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .metric-card { min-height: 126px; padding: 20px; }
+    .metric-card.primary { color: #fff; background: linear-gradient(135deg, #3567d4, #557fdf); border-color: transparent; }
+    .metric-label { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+    .primary .metric-label { color: #dfe8ff; }
+    .metric-value { margin-top: 12px; font-size: 29px; font-weight: 750; line-height: 1.2; }
+    .metric-value.goal { font-size: 17px; font-weight: 650; }
+    .metric-note { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .primary .metric-note { color: #dce6ff; }
+
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(290px, .8fr); gap: 18px; margin-top: 18px; }
+    .panel { padding: 22px; }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .panel-header h3 { margin: 0; font-size: 16px; }
+    .panel-header span { color: var(--muted); font-size: 12px; }
+    .status-list { display: grid; gap: 14px; }
+    .status-row { padding: 14px 15px; border-radius: 11px; background: #f7f9fd; }
+    .status-row strong { display: block; margin-bottom: 7px; color: #3f5070; font-size: 12px; }
+    .status-row p { margin: 0; white-space: pre-wrap; line-height: 1.65; }
+    .timeline { position: relative; display: grid; gap: 18px; }
+    .timeline::before { content: ""; position: absolute; top: 7px; bottom: 7px; left: 5px; width: 2px; background: #d8e1f4; }
+    .timeline-item { position: relative; padding-left: 24px; }
+    .timeline-item::before { content: ""; position: absolute; left: 0; top: 5px; width: 10px; height: 10px; border: 3px solid #fff; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1px #a9bdea; }
+    .timeline-item h4 { margin: 0 0 5px; font-size: 14px; }
+    .timeline-item p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .record-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .record-card { padding: 20px; min-width: 0; }
+    .record-card h3 { margin: 0 0 14px; font-size: 16px; line-height: 1.4; }
+    .record-meta { margin-bottom: 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .record-body { color: #33405a; line-height: 1.7; overflow-wrap: anywhere; }
+    .record-body p { margin: 0 0 10px; white-space: pre-wrap; }
+    .record-body ul { margin: 0 0 10px; padding-left: 20px; }
+    .record-body li { margin: 5px 0; }
+    .record-body pre { padding: 12px; overflow: auto; border-radius: 9px; background: #172238; color: #e8edf7; white-space: pre-wrap; }
+    .record-body code { font-family: Consolas, "Cascadia Mono", monospace; }
+    .empty-state { padding: 42px 22px; border: 1px dashed #cbd5e5; border-radius: 15px; color: var(--muted); background: rgba(255,255,255,.55); text-align: center; }
+    .month-block { margin-bottom: 24px; }
+    .month-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 17px; }
+    .month-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    .tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; color: #315daf; background: var(--brand-soft); font-size: 11px; font-weight: 700; }
+    .source-note { margin-top: 20px; color: var(--muted); font-size: 12px; }
+    .special-view[hidden] { display: none !important; }
+    .special-view { padding-bottom: 30px; }
+    .result-summary { margin: -8px 0 18px; color: var(--muted); }
+    .work-id-button {
+      display: inline;
+      margin: 0 2px;
+      padding: 1px 6px;
+      border: 0;
+      border-radius: 6px;
+      color: #285bb7;
+      background: #e8efff;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: .92em;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    .work-id-button:hover { background: #d8e4ff; text-decoration: underline; }
+    .back-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #315daf;
+      background: #fff;
+      cursor: pointer;
+    }
+    .trace-group { margin-bottom: 25px; }
+    .trace-group-title { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; font-size: 15px; }
+    .trace-group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+    @media (max-width: 1020px) {
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .app-shell { display: block; }
+      .sidebar { position: static; height: auto; padding: 15px; overflow: visible; }
+      .brand { margin: 0 0 13px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .nav-label { display: none; }
+      .nav-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 3px; }
+      .nav-button { flex: 0 0 auto; width: auto; padding: 9px 11px; white-space: nowrap; }
+      .nav-button.is-active { box-shadow: inset 0 -3px #78a0ff; }
+      .nav-icon { display: none; }
+      .main { padding: 0 16px 34px; }
+      .topbar { min-height: 122px; align-items: stretch; flex-direction: column; justify-content: center; gap: 14px; }
+      .search-wrap { width: 100%; }
+      .content { padding-top: 22px; }
+      .metric-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .metric-card { min-height: 110px; padding: 16px; }
+      .metric-card.primary { grid-column: 1 / -1; }
+      .metric-value { font-size: 24px; }
+      .record-grid { grid-template-columns: 1fr; }
+      .panel, .record-card { padding: 17px; }
+    }
+
+    @media (max-width: 430px) {
+      .metric-grid { grid-template-columns: 1fr; }
+      .metric-card.primary { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">记</div>
+        <div><strong>项目记忆</strong><span>Memory Dashboard</span></div>
+      </div>
+      <p class="nav-label">记忆分类</p>
+      <nav id="sidebar-nav" class="nav-list" aria-label="记忆分类">
+        <button class="nav-button is-active" type="button" data-view="overview"><span class="nav-icon" aria-hidden="true">▦</span>总览</button>
+        <button class="nav-button" type="button" data-view="current"><span class="nav-icon" aria-hidden="true">◎</span>当前状态</button>
+        <button class="nav-button" type="button" data-view="decisions"><span class="nav-icon" aria-hidden="true">◆</span>重要决定</button>
+        <button class="nav-button" type="button" data-view="facts"><span class="nav-icon" aria-hidden="true">✓</span>已验证事实</button>
+        <button class="nav-button" type="button" data-view="history"><span class="nav-icon" aria-hidden="true">◷</span>历史记录</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header id="app-header" class="topbar">
+        <div class="project-title">
+          <h1 id="project-name">项目记忆</h1>
+          <p id="generated-time">正在读取生成时间……</p>
+        </div>
+        <label class="search-wrap">
+          <span aria-hidden="true">⌕</span>
+          <input id="global-search" class="search-input" type="search" placeholder="搜索记忆、会话 ID 或路径" aria-label="搜索项目记忆">
+        </label>
+      </header>
+
+      <div class="content">
+        <section id="search-results" class="special-view" hidden aria-labelledby="search-title" aria-live="polite">
+          <div class="view-heading">
+            <p class="eyebrow">SEARCH</p>
+            <h2 id="search-title">搜索结果</h2>
+          </div>
+          <p id="search-summary" class="result-summary"></p>
+          <div id="search-result-list" class="record-grid"></div>
+        </section>
+
+        <section id="trace-view" class="special-view" hidden aria-labelledby="trace-title">
+          <button id="trace-back" class="back-button" type="button">← 返回</button>
+          <div class="view-heading">
+            <p class="eyebrow">SESSION TRACE</p>
+            <h2 id="trace-title" tabindex="-1">会话溯源</h2>
+            <p>同一个工作记录 ID 在不同记忆文件中产生的全部记录。</p>
+          </div>
+          <div id="trace-content"></div>
+        </section>
+
+        <section id="view-overview" class="view" aria-labelledby="overview-title">
+          <div class="view-heading">
+            <p class="eyebrow">MEMORY OVERVIEW</p>
+            <h2 id="overview-title">记忆总览</h2>
+            <p>快速掌握当前目标、稳定结论和最近工作。</p>
+          </div>
+          <div id="overview-metrics" class="metric-grid"></div>
+          <div class="dashboard-grid">
+            <div class="panel">
+              <div class="panel-header"><h3>当前状态</h3><span>来自 current.md</span></div>
+              <div id="overview-status" class="status-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header"><h3>最近会话</h3><span>按时间排列</span></div>
+              <div id="recent-history" class="timeline"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-current" class="view" hidden aria-labelledby="current-title">
+          <div class="view-heading"><p class="eyebrow">CURRENT</p><h2 id="current-title">当前状态</h2><p>下一位智能体可以从这里直接继续工作。</p></div>
+          <div id="current-content" class="record-grid"></div>
+        </section>
+
+        <section id="view-decisions" class="view" hidden aria-labelledby="decisions-title">
+          <div class="view-heading"><p class="eyebrow">DECISIONS</p><h2 id="decisions-title">重要决定</h2><p>保留决定原因、替代方案、影响范围和有效状态。</p></div>
+          <div id="decisions-content" class="record-grid"></div>
+        </section>
+
+        <section id="view-facts" class="view" hidden aria-labelledby="facts-title">
+          <div class="view-heading"><p class="eyebrow">VERIFIED FACTS</p><h2 id="facts-title">已验证事实</h2><p>只展示有依据的稳定事实和待确认事项。</p></div>
+          <div id="facts-content" class="record-grid"></div>
+        </section>
+
+        <section id="view-history" class="view" hidden aria-labelledby="history-title">
+          <div class="view-heading"><p class="eyebrow">HISTORY</p><h2 id="history-title">历史记录</h2><p>按月份追溯每次重要工作及其验证结果。</p></div>
+          <div id="history-content"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script id="memory-data" type="application/json">__MEMORY_DATA_JSON__</script>
+  <script>
+    'use strict';
+
+    const CATEGORY_LABELS = {
+      current: '当前状态',
+      decisions: '重要决定',
+      facts: '已验证事实',
+      history: '历史记录'
+    };
+
+    function parseMemoryData() {
+      return JSON.parse(document.getElementById('memory-data').textContent);
+    }
+
+    function parseSections(markdown) {
+      const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
+      const sections = [];
+      let current = { level: 0, title: '', bodyLines: [], rawLines: [] };
+
+      function pushCurrent() {
+        const body = current.bodyLines.join('\n').trim();
+        const raw = current.rawLines.join('\n').trim();
+        if (current.title || body || raw) {
+          sections.push({ level: current.level, title: current.title, body, raw });
+        }
+      }
+
+      for (const line of lines) {
+        const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+        if (match) {
+          pushCurrent();
+          current = {
+            level: match[1].length,
+            title: match[2],
+            bodyLines: [],
+            rawLines: [line]
+          };
+        }
+        else {
+          current.bodyLines.push(line);
+          current.rawLines.push(line);
+        }
+      }
+      pushCurrent();
+      return sections;
+    }
+
+    function isTemplateEmpty(text) {
+      return /当前没有已记录|尚未开始|当前没有/.test(String(text || ''));
+    }
+
+    function getFile(payload, category) {
+      return payload.files.find(file => file.category === category) || {
+        category,
+        path: `memory/${category}.md`,
+        name: `${category}.md`,
+        content: '',
+        missing: true
+      };
+    }
+
+    function entrySections(file) {
+      if (!file || file.missing) return [];
+      return parseSections(file.content).filter(section => section.level === 2 && !isTemplateEmpty(section.body));
+    }
+
+    function extractWorkIds(text) {
+      return Array.from(new Set(String(text || '').match(/\b\d{8}-\d{6}-[A-Za-z0-9_-]+\b/g) || []));
+    }
+
+    function makeRecord(category, path, section) {
+      const text = section.body || section.raw || '';
+      return {
+        category,
+        path,
+        title: section.title || '未结构化记录',
+        text,
+        workIds: extractWorkIds(`${section.title}\n${text}`)
+      };
+    }
+
+    function buildMemoryModel(payload) {
+      const currentFile = getFile(payload, 'current');
+      const decisionFile = getFile(payload, 'decisions');
+      const factFile = getFile(payload, 'facts');
+      const historyFiles = payload.files
+        .filter(file => file.category === 'history')
+        .sort((a, b) => b.name.localeCompare(a.name));
+
+      const currentSections = currentFile.missing
+        ? []
+        : parseSections(currentFile.content).filter(section => section.level === 2);
+      const decisions = entrySections(decisionFile);
+      const facts = entrySections(factFile);
+      const history = historyFiles.map(file => ({
+        month: file.name.replace(/\.md$/i, ''),
+        path: file.path,
+        entries: entrySections(file),
+        content: file.content,
+        missing: file.missing
+      }));
+
+      const allRecords = [];
+      for (const section of currentSections) {
+        allRecords.push(makeRecord('current', currentFile.path, section));
+      }
+      for (const section of decisions) {
+        allRecords.push(makeRecord('decisions', decisionFile.path, section));
+      }
+      for (const section of facts) {
+        allRecords.push(makeRecord('facts', factFile.path, section));
+      }
+      for (const month of history) {
+        for (const section of month.entries) {
+          allRecords.push(makeRecord('history', month.path, section));
+        }
+      }
+
+      return {
+        projectName: payload.projectName,
+        generatedAt: payload.generatedAt,
+        files: { current: currentFile, decisions: decisionFile, facts: factFile },
+        current: currentSections,
+        decisions,
+        facts,
+        history,
+        allRecords
+      };
+    }
+
+    function createElement(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined && text !== null) element.textContent = text;
+      return element;
+    }
+
+    function appendBody(container, text) {
+      const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+      let list = null;
+      let code = null;
+      let codeLines = [];
+
+      function flushList() { list = null; }
+      function flushCode() {
+        if (!code) return;
+        const pre = createElement('pre');
+        const codeElement = createElement('code', '', codeLines.join('\n'));
+        pre.appendChild(codeElement);
+        container.appendChild(pre);
+        code = null;
+        codeLines = [];
+      }
+
+      for (const line of lines) {
+        if (/^```/.test(line.trim())) {
+          if (code) flushCode(); else { flushList(); code = true; }
+          continue;
+        }
+        if (code) { codeLines.push(line); continue; }
+
+        const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
+        if (bullet) {
+          if (!list) { list = createElement('ul'); container.appendChild(list); }
+          const item = createElement('li');
+          appendTextWithWorkIds(item, bullet[1]);
+          list.appendChild(item);
+          continue;
+        }
+        flushList();
+        if (line.trim()) {
+          const paragraph = createElement('p');
+          appendTextWithWorkIds(paragraph, line);
+          container.appendChild(paragraph);
+        }
+      }
+      flushCode();
+    }
+
+    function appendTextWithWorkIds(container, text) {
+      const pattern = /\b\d{8}-\d{6}-[A-Za-z0-9_-]+\b/g;
+      let cursor = 0;
+      let match;
+      while ((match = pattern.exec(String(text))) !== null) {
+        if (match.index > cursor) container.appendChild(document.createTextNode(String(text).slice(cursor, match.index)));
+        const button = createElement('button', 'work-id-button', match[0]);
+        button.type = 'button';
+        button.dataset.workId = match[0];
+        button.setAttribute('aria-label', `追溯工作记录 ${match[0]}`);
+        container.appendChild(button);
+        cursor = match.index + match[0].length;
+      }
+      if (cursor < String(text).length) container.appendChild(document.createTextNode(String(text).slice(cursor)));
+    }
+
+    function emptyState(container, message) {
+      container.replaceChildren(createElement('div', 'empty-state', message));
+    }
+
+    function renderSectionCard(section, category, path) {
+      const card = createElement('article', 'record-card');
+      card.appendChild(createElement('span', 'tag', CATEGORY_LABELS[category]));
+      card.appendChild(createElement('h3', '', section.title || '未结构化记录'));
+      card.appendChild(createElement('div', 'record-meta', path));
+      const body = createElement('div', 'record-body');
+      appendBody(body, section.body || section.raw);
+      card.appendChild(body);
+      return card;
+    }
+
+    function sectionValue(model, title) {
+      const section = model.current.find(item => item.title === title);
+      return section ? section.body.trim() : '';
+    }
+
+    function renderOverview(model) {
+      const metrics = document.getElementById('overview-metrics');
+      metrics.replaceChildren();
+      const goal = sectionValue(model, '当前目标') || '未提供';
+      const values = [
+        { label: '当前目标', value: goal, note: '来自当前状态', primary: true },
+        { label: '重要决定', value: String(model.decisions.length), note: '条有效记录' },
+        { label: '已验证事实', value: String(model.facts.length), note: '条事实记录' },
+        { label: '历史会话', value: String(model.history.reduce((sum, month) => sum + month.entries.length, 0)), note: '条工作记录' }
+      ];
+      for (const metric of values) {
+        const card = createElement('article', `metric-card${metric.primary ? ' primary' : ''}`);
+        card.appendChild(createElement('div', 'metric-label', metric.label));
+        card.appendChild(createElement('div', `metric-value${metric.primary ? ' goal' : ''}`, metric.value));
+        card.appendChild(createElement('div', 'metric-note', metric.note));
+        metrics.appendChild(card);
+      }
+
+      const status = document.getElementById('overview-status');
+      status.replaceChildren();
+      for (const title of ['已完成', '下一步', '阻塞与风险', '最近验证']) {
+        const row = createElement('div', 'status-row');
+        row.appendChild(createElement('strong', '', title));
+        row.appendChild(createElement('p', '', sectionValue(model, title) || '未提供'));
+        status.appendChild(row);
+      }
+
+      const recent = document.getElementById('recent-history');
+      recent.replaceChildren();
+      const entries = model.history.flatMap(month => month.entries).slice(0, 4);
+      if (!entries.length) {
+        recent.appendChild(createElement('div', 'empty-state', '暂无历史记录'));
+      }
+      else {
+        for (const entry of entries) {
+          const item = createElement('article', 'timeline-item');
+          item.appendChild(createElement('h4', '', entry.title));
+          item.appendChild(createElement('p', '', entry.body.split('\n').find(Boolean) || '未提供摘要'));
+          recent.appendChild(item);
+        }
+      }
+    }
+
+    function renderCurrent(model) {
+      const container = document.getElementById('current-content');
+      if (model.files.current.missing) return emptyState(container, '未提供 memory/current.md');
+      if (!model.current.length) return emptyState(container, '当前状态为空或无法结构化，原始内容未丢失。');
+      container.replaceChildren(...model.current.map(section => renderSectionCard(section, 'current', model.files.current.path)));
+    }
+
+    function renderRecords(containerId, records, category, file) {
+      const container = document.getElementById(containerId);
+      if (file.missing) return emptyState(container, `未提供 ${file.path}`);
+      if (!records.length) {
+        if (file.content.trim() && !isTemplateEmpty(file.content)) {
+          return container.replaceChildren(renderSectionCard({ title: '未结构化内容', body: file.content }, category, file.path));
+        }
+        return emptyState(container, `暂无${CATEGORY_LABELS[category]}`);
+      }
+      container.replaceChildren(...records.map(record => renderSectionCard(record, category, file.path)));
+    }
+
+    function renderHistoryTimeline(history) {
+      const container = document.getElementById('history-content');
+      container.replaceChildren();
+      if (!history.length) return emptyState(container, '暂无历史月份记录');
+      for (const month of history) {
+        const block = createElement('section', 'month-block');
+        const title = createElement('h3', 'month-title', month.month);
+        title.dataset.historyMonth = month.month;
+        block.appendChild(title);
+        const grid = createElement('div', 'record-grid');
+        if (month.entries.length) {
+          for (const entry of month.entries) grid.appendChild(renderSectionCard(entry, 'history', month.path));
+        }
+        else {
+          grid.appendChild(createElement('div', 'empty-state', '该月份没有可识别的会话记录'));
+        }
+        block.appendChild(grid);
+        container.appendChild(block);
+      }
+    }
+
+    function renderCategory(category, model) {
+      if (category === 'current') renderCurrent(model);
+      if (category === 'decisions') renderRecords('decisions-content', model.decisions, 'decisions', model.files.decisions);
+      if (category === 'facts') renderRecords('facts-content', model.facts, 'facts', model.files.facts);
+      if (category === 'history') renderHistoryTimeline(model.history);
+    }
+
+    function setActiveView(name) {
+      window.memoryViewerActiveView = name;
+      document.getElementById('search-results').hidden = true;
+      document.getElementById('trace-view').hidden = true;
+      document.querySelectorAll('.view').forEach(view => { view.hidden = view.id !== `view-${name}`; });
+      document.querySelectorAll('[data-view]').forEach(button => {
+        button.classList.toggle('is-active', button.dataset.view === name);
+        button.setAttribute('aria-current', button.dataset.view === name ? 'page' : 'false');
+      });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function normalizeSearchText(value) {
+      return String(value || '').normalize('NFKC').toLocaleLowerCase('zh-CN');
+    }
+
+    function filterRecords(query, records) {
+      const needle = normalizeSearchText(query).trim();
+      return needle ? records.filter(record => normalizeSearchText(
+        [record.title, record.text, record.path, ...record.workIds].join('\n')
+      ).includes(needle)) : [];
+    }
+
+    function recordToCard(record) {
+      return renderSectionCard(
+        { title: record.title, body: record.text },
+        record.category,
+        record.path
+      );
+    }
+
+    function showSearchResults(query) {
+      const resultsView = document.getElementById('search-results');
+      const resultList = document.getElementById('search-result-list');
+      const summary = document.getElementById('search-summary');
+      const trimmed = String(query || '').trim();
+      if (!trimmed) {
+        resultsView.hidden = true;
+        document.querySelectorAll('.view').forEach(view => {
+          view.hidden = view.id !== `view-${window.memoryViewerActiveView || 'overview'}`;
+        });
+        return;
+      }
+
+      const results = filterRecords(trimmed, window.memoryViewerModel.allRecords);
+      document.querySelectorAll('.view').forEach(view => { view.hidden = true; });
+      document.getElementById('trace-view').hidden = true;
+      resultsView.hidden = false;
+      summary.textContent = results.length
+        ? `找到 ${results.length} 条与“${trimmed}”相关的记忆`
+        : '没有找到相关记忆';
+      resultList.replaceChildren(...results.map(recordToCard));
+      if (!results.length) resultList.appendChild(createElement('div', 'empty-state', '换一个关键词、路径或工作记录 ID 试试。'));
+    }
+
+    function showTrace(workId) {
+      const records = window.memoryViewerModel.allRecords.filter(record => record.workIds.includes(workId));
+      const traceView = document.getElementById('trace-view');
+      const traceContent = document.getElementById('trace-content');
+      document.querySelectorAll('.view').forEach(view => { view.hidden = true; });
+      document.getElementById('search-results').hidden = true;
+      traceContent.replaceChildren();
+
+      for (const category of ['current', 'decisions', 'facts', 'history']) {
+        const categoryRecords = records.filter(record => record.category === category);
+        if (!categoryRecords.length) continue;
+        const group = createElement('section', 'trace-group');
+        group.appendChild(createElement('h3', 'trace-group-title', CATEGORY_LABELS[category]));
+        const grid = createElement('div', 'record-grid');
+        for (const record of categoryRecords) grid.appendChild(recordToCard(record));
+        group.appendChild(grid);
+        traceContent.appendChild(group);
+      }
+      if (!records.length) traceContent.appendChild(createElement('div', 'empty-state', '没有找到该工作记录 ID 的关联内容'));
+
+      const title = document.getElementById('trace-title');
+      title.textContent = `工作记录 ${workId}`;
+      traceView.hidden = false;
+      title.focus();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function closeTrace() {
+      document.getElementById('trace-view').hidden = true;
+      const query = document.getElementById('global-search').value;
+      if (query.trim()) showSearchResults(query);
+      else setActiveView(window.memoryViewerActiveView || 'overview');
+    }
+
+    function initialize() {
+      const payload = parseMemoryData();
+      const model = buildMemoryModel(payload);
+      window.memoryViewerModel = model;
+      document.getElementById('project-name').textContent = `${model.projectName} · 项目记忆`;
+      const generated = new Date(model.generatedAt);
+      document.getElementById('generated-time').textContent = `页面生成时间：${generated.toLocaleString('zh-CN', { hour12: false })}`;
+      renderOverview(model);
+      renderCurrent(model);
+      renderRecords('decisions-content', model.decisions, 'decisions', model.files.decisions);
+      renderRecords('facts-content', model.facts, 'facts', model.files.facts);
+      renderHistoryTimeline(model.history);
+      document.querySelectorAll('[data-view]').forEach(button => {
+        button.addEventListener('click', () => setActiveView(button.dataset.view));
+      });
+      let searchTimer;
+      document.getElementById('global-search').addEventListener('input', event => {
+        window.clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(() => showSearchResults(event.target.value), 120);
+      });
+      document.addEventListener('click', event => {
+        const workIdButton = event.target.closest('[data-work-id]');
+        if (workIdButton) showTrace(workIdButton.dataset.workId);
+      });
+      document.getElementById('trace-back').addEventListener('click', closeTrace);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !document.getElementById('trace-view').hidden) closeTrace();
+      });
+      setActiveView('overview');
+    }
+
+    initialize();
+  </script>
+</body>
+</html>

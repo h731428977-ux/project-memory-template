@@ -1,0 +1,6 @@
+.superpowers/
+memory-viewer.html
+memory-viewer.tmp.html
+memory-viewer.html.bak
+tests/output/
+tests/artifacts/
