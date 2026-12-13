@@ -1,10 +1,11 @@
 # 项目记忆索引
 
-- `current.md`：当前目标、进度、下一步、阻塞和最近验证结果。
+- `current.md`：当前交接板（交接状态、当前分支、当前目标、进度、下一步、阻塞和最近验证结果）。
 - `decisions.md`：重要决定、原因、替代方案、影响范围和状态。
 - `facts.md`：已验证的稳定事实、路径、配置约定和业务规则。
 - `history/README.md`：每次会话的标准记录格式。
-- `history/YYYY-MM.md`：按月追加的重要工作记录。
+- `history/YYYY-MM-DD.md` 或 `history/YYYY-MM.md`：按天或按月追加的重要工作记录。
+- `archive/`：已归档的过期日志与已失效条目（默认不自动加载，避免膨胀上下文）。
 
 建议先读 `current.md`，再根据任务需要读取其他文件。详细读写规则见项目根目录的 `MEMORY_RULES.md`。
 
