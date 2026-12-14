@@ -127,32 +127,72 @@ Windows 用户双击 `打开记忆页面.cmd`，程序会读取当前项目最�
 
 ---
 
-## 复制后的结构
+## 项目结构详解
+
+为了方便区分“哪些文件需要复制到业务项目”以及“每个文件的读写边界”，下面分两部分说明。
+
+### 1. 复制到目标项目后的完整目录树
 
 ```text
-项目根目录/
-├─ AGENTS.md              # 由你维护，只添加记忆入口片段
-├─ CODEBUDDY.md           # 由你维护，只添加记忆入口片段
-├─ CLAUDE.md              # 由你维护，只添加记忆入口片段
-├─ GEMINI.md              # 由你维护，只添加记忆入口片段
-├─ MEMORY_RULES.md        # 所有智能体共用的记忆规则
-├─ 打开记忆页面.cmd       # Windows 一键生成并打开页面
+目标项目根目录/
+├─ AGENTS.md                           # [入口] Codex / Antigravity / Orca / pi 等通用规则入口（追加片段）
+├─ CODEBUDDY.md                        # [入口] CodeBuddy IDE / CLI 规则入口（追加片段）
+├─ CLAUDE.md                           # [入口] Claude Code 规则入口（追加片段）
+├─ GEMINI.md                           # [入口] Gemini CLI 规则入口（追加片段）
+├─ MEMORY_RULES.md                     # [核心规则] 所有智能体共用的读写协议、防幻觉约束与归档规则
+│
+├─ memory/                             # [核心数据] 所有智能体共享的单一事实来源（SSOT）
+│  ├─ README.md                        # 记忆目录索引与快速说明
+│  ├─ current.md                       # 【L1 交接层】实时交接板：覆盖更新（交接状态/分支/目标/下一步/阻塞）
+│  ├─ decisions.md                     # 【L3 决策层】架构与业务决定台账：追加/更新状态（有效/已失效/已被替代）
+│  ├─ facts.md                         # 【L3 事实层】已验证稳定事实库：路径、配置、兼容结论与验证依据
+│  ├─ history/                         # 【L2 留痕层】会话流水日志：仅追加，默认不自动全量读取
+│  │  ├─ README.md                     # 标准记录格式说明（离线看板会自动忽略本文件）
+│  │  ├─ YYYY-MM-DD.md                 # 按天日志（推荐高频开发与多智能体交接）
+│  │  └─ YYYY-MM.md                    # 按月日志（兼容老版本与低频维护项目）
+│  └─ archive/                         # 【冷归档层】防上下文膨胀，开工默认不加载
+│     ├─ README.md                     # 归档目录说明
+│     ├─ decisions-archive.md          # 蒸馏移入的已失效/已被替代决定（首次归档时自动创建）
+│     ├─ facts-archive.md              # 蒸馏移入的已失效事实（首次归档时自动创建）
+│     └─ history/                      # 超过 14～30 天的按天日志 / 超 3 个月的按月日志（归档时创建）
+│
+├─ skills/                             # [可选-推荐] 通用交接与整理技能（复制到各工具的 skills 目录生效）
+│  ├─ memory-handoff/
+│  │  └─ SKILL.md                      # 收工/切智能体交接技能：核对 Git 变更并闭环更新 4 个记忆文件
+│  └─ memory-consolidate/
+│     └─ SKILL.md                      # 定期蒸馏归档技能：提炼长期结论、清理失效条目与过期日志
+│
+├─ 打开记忆页面.cmd                    # [可选-看板] Windows 双击启动器，调用脚本生成并打开只读 HTML
 ├─ scripts/
-│  └─ build-memory-viewer.ps1
+│  └─ build-memory-viewer.ps1          # [可选-看板] 扫描 memory/ 打包为内嵌 JSON，原子写出 HTML
 ├─ viewer/
-│  └─ template.html
-├─ skills/                # 可选：复制到各智能体的 skills 目录
-│  ├─ memory-handoff/SKILL.md
-│  └─ memory-consolidate/SKILL.md
-├─ memory-viewer.html     # 自动生成，不提交到 Git
-└─ memory/
-   ├─ README.md
-   ├─ current.md          # 实时交接板（含交接状态与当前分支）
-   ├─ decisions.md
-   ├─ facts.md
-   ├─ history/
-   │  ├─ README.md
-   │  └─ YYYY-MM-DD.md    # 按天日志（或 YYYY-MM.md 按月日志）
-   └─ archive/            # 定期归档目录，默认不自动加载
-      └─ README.md
+│  └─ template.html                    # [可选-看板] 离线看板单页模板（含总览、搜索与工作记录 ID 溯源）
+└─ memory-viewer.html                  # [自动生成] 本机只读看板产物，应加入 .gitignore，不提交到 Git
 ```
+
+### 2. 逐文件职责与读写规则速查表
+
+| 路径 | 接入属性 | 写入模式 | 开工是否读取 | 核心职责 |
+| :--- | :--- | :--- | :--- | :--- |
+| `MEMORY_RULES.md` | **必选** | 人工维护 | **必读** | 统一约束所有智能体的工作记录 ID、读写时机、冲突处理与归档红线 |
+| `AGENTS.md` / `CODEBUDDY.md` / `CLAUDE.md` / `GEMINI.md` | **必选（按所用工具）** | 追加片段 | 自动加载 | 各客户端的原生入口，只放极短指针引导智能体读取 `MEMORY_RULES.md` |
+| `memory/README.md` | **必选** | 跟随模板更新 | **必读** | 帮助新接手的智能体快速理解 `memory/` 内各文件边界 |
+| `memory/current.md` | **必选** | **覆盖更新** | **必读** | 实时交接板；只保留当前最新进度、交接状态、分支、阻塞和下一步指令 |
+| `memory/decisions.md` | **必选** | 追加 / 改状态 | 按需读取 | 记录“为什么这么选”及考虑过的替代方案，避免后续智能体反复推翻旧方案 |
+| `memory/facts.md` | **必选** | 追加 / 定点修正 | 按需读取 | 记录经实测验证的环境路径、接口约束、踩坑事实，未确认项标“待确认” |
+| `memory/history/YYYY-MM-DD.md`（或 `YYYY-MM.md`） | **必选** | **仅追加** | 仅看当天/当月 | 按会话留痕，用工作记录 ID 串联改了什么、怎么验证的、遗留了什么 |
+| `memory/archive/*` | **推荐** | 归档移入 | **默认不读** | 承接已失效条目与过期日志，保留溯源同时把日常上下文压到最低 |
+| `skills/memory-handoff/SKILL.md` | 可选推荐 | 跟随模板更新 | 触发时加载 | 固化收工交接流程，防止长对话结束后智能体漏写或写乱格式 |
+| `skills/memory-consolidate/SKILL.md` | 可选推荐 | 跟随模板更新 | 触发时加载 | 固化定期瘦身流程，防止 `decisions.md`、`facts.md` 和日志无限膨胀 |
+| `打开记忆页面.cmd` + `scripts/` + `viewer/` | 可选推荐 | 跟随模板更新 | 不需 AI 读取 | 给人看的 Windows 离线只读看板，支持全文搜索与按工作记录 ID 聚合 |
+
+### 3. 本模板仓库独有文件（接入业务项目时无需复制）
+
+本仓库除上述交付文件外，还包含以下用于维护模板自身的文件，接入到你的业务项目时**不需要复制**：
+
+| 路径 | 用途说明 |
+| :--- | :--- |
+| `ENTRY_SNIPPETS.md` | 入口代码片段备忘文档，复制其中对应段落粘贴到业务项目的入口文件即可 |
+| `docs/superpowers/specs/` 与 `plans/` | 离线记忆看板的设计文档与实现计划，仅供查阅本仓库演进背景 |
+| `tests/` | 看板生成器、启动器与前端交互的自动化测试脚本（`test-generator.ps1`、`test-launcher.ps1`、`viewer-*.cjs` 及 `fixtures/`） |
+| `.gitignore` | 本仓库自身忽略配置；业务项目只需把其中 `memory-viewer*.html*` 三行追加到自己的 `.gitignore` |
