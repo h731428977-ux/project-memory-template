@@ -24,7 +24,7 @@ RULES="""# 项目记忆规则 · V2
 通用项目记忆：代码、办公、业务、数据分析、规划和研究均适用。不要求 Git。
 1. 新会话第一次实质性任务前，自动在项目根目录执行 python .project-memory/engine.py context --task "当前任务关键词"（Windows 可用 py -3）。只加载返回的 L0/L1/相关 L2。
 2. 涉及历史规则、经验或成果时按需 search --query "关键词"；不扫描旧 memory/，不为普通交流调用记忆。
-3. 有实质性进度、重要决定、稳定事实、用户确认的口径、失败经验时，在回复用户前自动调用一次 save，没变化则不写。无需用户手动交接或整理。
+3. 有实质性进度、重要决定、稳定事实、用户确认的口径、失败经验时，在回复用户前自动调用一次 save，没变化则不写。重要阶段成果同时沉淀一条 L2 经验，便于以后搜索。无需用户手动交接或整理。
 4. save 接收 UTF-8 JSON（标准输入或 --input 临时文件，使用后删除）：
 {"agent":"实际工具名","expected_revision":0,"handoff":{"goal":"目标","done":"已完成","next":"下一步","blockers":"阻塞","artifacts":["相对文件路径"]},"memories":[{"tier":1,"type":"decision","topic":"稳定主题键","content":"精简决定或事实","source":"验证依据","status":"active"}]}
 handoff 可省略；expected_revision 使用最近 context 返回值；memories 可为空。
@@ -70,11 +70,13 @@ def connect(root):
     c.row_factory=sqlite3.Row
     c.execute("PRAGMA busy_timeout=10000")
     c.execute("PRAGMA foreign_keys=ON")
-    c.execute("PRAGMA journal_mode=WAL")
-    if c.execute("PRAGMA user_version").fetchone()[0] not in (0,2):
+    version=c.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0,2):
         c.close();raise ValueError("不兼容的数据库版本")
+    if version==2 and c.execute("SELECT 1 FROM meta WHERE key='schema_ready'").fetchone():
+        return c
+    c.execute("PRAGMA journal_mode=WAL")
     c.executescript(SCHEMA)
-    c.execute("PRAGMA user_version=2")
     try:
         c.executescript("""
         CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(content,topic,kind,content='notes',content_rowid='id',tokenize='trigram');
@@ -87,6 +89,8 @@ def connect(root):
             c.execute("INSERT OR IGNORE INTO meta VALUES('fts_ready','1')")
     except sqlite3.OperationalError:
         pass
+    c.execute("INSERT OR IGNORE INTO meta VALUES('schema_ready','1')")
+    c.execute("PRAGMA user_version=2")
     c.commit()
     return c
 @contextmanager
@@ -275,6 +279,20 @@ def deploy(root):
     p=root/".gitignore"; old=p.read_text(encoding="utf-8-sig") if p.exists() else ""
     missing=[x for x in ("/.project-memory/memory.db*","/.project-memory/v1-backup/","/.project-memory/__pycache__/") if x not in old.splitlines()]
     if missing:replace(p,old.rstrip()+"\n\n# Project Memory local runtime\n"+"\n".join(missing)+"\n")
+    launcher=root/"打开记忆页面.cmd"
+    launchtext="""@echo off
+setlocal
+cd /d "%~dp0"
+where py >nul 2>nul
+if errorlevel 1 (
+  python ".project-memory\engine.py" ui
+) else (
+  py -3 ".project-memory\engine.py" ui
+)
+if errorlevel 1 pause
+"""
+    if not launcher.exists() or "build-memory-viewer.ps1" in launcher.read_text(encoding="utf-8-sig") or ".project-memory" in launcher.read_text(encoding="utf-8-sig"):
+        replace(launcher,launchtext)
     return {"version":2,"migration":report,"legacy_sources":count,"selfcheck":verified,"notice":"原始 V1 记忆保留；请检验实际 Agent 自动入口"}
 def manage(c,d):
     with transaction(c):
@@ -283,9 +301,12 @@ def manage(c,d):
         status=d.get("status",r["status"]); pinned=d.get("pinned",bool(r["pinned"]))
         content=clean(d.get("content",r["content"]),3000)
         if not content or status not in ("active","pending","archived") or not isinstance(pinned,bool):raise ValueError("非法记录")
-        if status=="active" and r["topic"] and c.execute("SELECT 1 FROM notes WHERE topic=? AND status='active' AND id<>?",(r["topic"],r["id"])).fetchone():raise ValueError("同主题冲突")
-        fp=digest(str(r["tier"])+"\n"+r["kind"]+"\n"+r["topic"]+"\n"+" ".join(content.split()))
-        c.execute("UPDATE notes SET content=?,status=?,pinned=?,fingerprint=?,updated=? WHERE id=?",(content,status,int(pinned),fp,now(),r["id"]))
+        tier=d.get("tier",r["tier"])
+        kind=clean(d.get("type",r["kind"]),48);topic=clean(d.get("topic",r["topic"]),120)
+        if tier not in (1,2) or isinstance(tier,bool):raise ValueError("非法层级")
+        if status=="active" and topic and c.execute("SELECT 1 FROM notes WHERE topic=? AND status='active' AND id<>?",(topic,r["id"])).fetchone():raise ValueError("同主题冲突")
+        fp=digest(str(tier)+"\n"+kind+"\n"+topic+"\n"+" ".join(content.split()))
+        c.execute("UPDATE notes SET tier=?,kind=?,topic=?,content=?,status=?,pinned=?,fingerprint=?,updated=? WHERE id=?",(tier,kind,topic,content,status,int(pinned),fp,now(),r["id"]))
     return {"id":r["id"],"status":status}
 PAGE="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>项目记忆 V2</title><style>body{font:16px system-ui;max-width:850px;margin:24px auto;padding:0 16px;background:#fafafa}article{background:white;border:1px solid #ddd;padding:16px;margin:12px 0;border-radius:8px}textarea,input,select,button{font:inherit;padding:6px;margin:4px}textarea{width:95%;min-height:100px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>项目记忆 V2</h1><p>本机项目 · L0 工作台 / L1 核心 / L2 经验</p><pre id="work"></pre><input id="q" placeholder="搜索记忆"><select id="s"><option value="all">全部</option><option value="active">有效</option><option value="pending">待确认</option><option value="archived">归档</option></select><button id="go">查询</button><p id="msg"></p><main id="list"></main><script>
 const token=TOKEN;const $=id=>document.getElementById(id);
@@ -333,8 +354,9 @@ def main():
     if hasattr(sys.stdout,"reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8");sys.stderr.reconfigure(encoding="utf-8")
     p=argparse.ArgumentParser()
-    p.add_argument("command",choices=["deploy","context","save","search","check","manage","ui","backup"])
+    p.add_argument("command",choices=["deploy","context","save","search","check","manage","ui","backup","review"])
     p.add_argument("--project",default=".");p.add_argument("--task",default="");p.add_argument("--query",default="");p.add_argument("--status",default="active");p.add_argument("--input",type=Path);p.add_argument("--output",type=Path)
+    p.add_argument("--after",type=int,default=0)
     a=p.parse_args()
     try:
         if a.command=="deploy":r=deploy(Path(a.project).resolve())
@@ -346,6 +368,9 @@ def main():
                 if a.command=="context":r=context(c,a.task)
                 elif a.command=="search":r=search(c,a.query,status=a.status)
                 elif a.command=="check":r=check(c)
+                elif a.command=="review":
+                    rows=[dict(x) for x in c.execute("SELECT id,tier,kind,topic,content,source,status,pinned,updated FROM notes WHERE source LIKE 'V1:%' AND id>? ORDER BY id LIMIT 15",(a.after,))]
+                    r={"notes":rows,"next_after":rows[-1]["id"] if rows else None}
                 elif a.command in ("save","manage"):
                     d=json.loads(a.input.read_text(encoding="utf-8-sig") if a.input else sys.stdin.buffer.read().decode("utf-8-sig"))
                     r=(save if a.command=="save" else manage)(c,d)

@@ -14,6 +14,7 @@ class Tests(unittest.TestCase):
             self.assertIn("保留",p.read_text(encoding="utf-8"))
             self.assertEqual(p.read_text(encoding="utf-8").count(pm.START),1)
             self.assertFalse((root/".git").exists())
+            self.assertIn(".project-memory", (root/"打开记忆页面.cmd").read_text(encoding="utf-8"))
     def test_legacy(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);shutil.copytree(Path(__file__).parent/"fixtures"/"complete"/"memory",root/"memory")
