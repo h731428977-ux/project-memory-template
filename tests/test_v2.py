@@ -10,11 +10,30 @@ class Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);p=root/"AGENTS.md";p.write_text("# 自定义规则\n保留",encoding="utf-8")
             self.assertEqual(pm.deploy(root)["selfcheck"]["integrity"],"ok")
+            first=p.read_text(encoding="utf-8")
+            self.assertTrue(first.startswith(pm.START))
+            self.assertLess(first.index(pm.END),first.index("# 自定义规则"))
             pm.deploy(root)
-            self.assertIn("保留",p.read_text(encoding="utf-8"))
-            self.assertEqual(p.read_text(encoding="utf-8").count(pm.START),1)
+            second=p.read_text(encoding="utf-8")
+            self.assertEqual(first,second)
+            self.assertIn("保留",second)
+            self.assertEqual(second.count(pm.START),1)
             self.assertFalse((root/".git").exists())
             self.assertIn(".project-memory", (root/"打开记忆页面.cmd").read_text(encoding="utf-8"))
+    def test_entry_top_with_frontmatter_and_bottom_migration(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            p=root/"AGENTS.md"
+            p.write_text("---\ntrigger: always_on\n---\n\n# 业务规则\n内容\n\n"+pm.START+"\n旧入口\n"+pm.END+"\n",encoding="utf-8")
+            pm.deploy(root)
+            text=p.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("---\ntrigger: always_on\n---\n\n"+pm.START))
+            self.assertLess(text.index(pm.END),text.index("# 业务规则"))
+            self.assertEqual(text.count(pm.START),1)
+            self.assertIn("context --task",text)
+            self.assertIn("MEMORY_RULES.md",text)
+            pm.deploy(root)
+            self.assertEqual(text,p.read_text(encoding="utf-8"))
     def test_legacy(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);shutil.copytree(Path(__file__).parent/"fixtures"/"complete"/"memory",root/"memory")

@@ -18,7 +18,7 @@ from urllib.parse import urlsplit, parse_qs
 DIR=".project-memory"
 START="<!-- project-memory:v2:start -->"
 END="<!-- project-memory:v2:end -->"
-ENTRY=START+"\n## 项目记忆（自动）\n开始项目任务前读取 MEMORY_RULES.md，自动按规则使用项目记忆引擎。无需用户手动操作。\n"+END
+ENTRY=START+"\n## 项目记忆（自动）\n开始新会话第一次实质性任务前，自动执行 `python .project-memory/engine.py context --task \"任务关键词\"`（Windows 用 `py -3`）；有实质进展、重要决定、已确认事实或踩坑经验时，回复前先读 `MEMORY_RULES.md` 并执行 `save` 增量写入，无变化则不写。无需用户手动操作。\n"+END
 RULES="""# 项目记忆规则 · V2
 
 通用项目记忆：代码、办公、业务、数据分析、规划和研究均适用。不要求 Git。
@@ -237,6 +237,14 @@ def check(c):
             else:raise ValueError("版本保护失败")
         finally:t.close()
     return {"integrity":"ok","read_write":"ok","chinese_search":"ok","dedup":"ok","revision_guard":"ok"}
+def inject_entry(old,exact):
+    body=re.sub(r"\n*"+re.escape(START)+r".*?"+re.escape(END)+r"\n*","\n\n",old,flags=re.S)
+    body=body.replace(exact,"",1).strip("\n")
+    m=re.match(r"^(---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|$))",body,flags=re.S)
+    if m:
+        head=m.group(1).rstrip("\r\n"); rest=body[m.end():].lstrip("\r\n")
+        return head+"\n\n"+ENTRY+("\n\n"+rest if rest else "")+"\n"
+    return ENTRY+("\n\n"+body if body else "")+"\n"
 def deploy(root):
     if not root.is_dir():raise ValueError("项目目录不存在")
     rules=root/"MEMORY_RULES.md"
@@ -264,11 +272,7 @@ def deploy(root):
         p=root/name
         if not p.exists() and name!="AGENTS.md":continue
         old=p.read_text(encoding="utf-8-sig") if p.exists() else ""
-        if START in old and END in old:
-            new=re.sub(re.escape(START)+r".*?"+re.escape(END),lambda _:ENTRY,old,flags=re.S)
-        elif exact in old:new=old.replace(exact,ENTRY,1)
-        else:new=old.rstrip()+"\n\n"+ENTRY+"\n"
-        replace(p,new.lstrip("\n"))
+        replace(p,inject_entry(old,exact))
     for parent in ("skills",".agents/skills",".claude/skills",".codebuddy/skills",".gemini/skills"):
         for skill in ("memory-handoff","memory-consolidate"):
             p=root/parent/skill/"SKILL.md"
@@ -280,7 +284,7 @@ def deploy(root):
     missing=[x for x in ("/.project-memory/memory.db*","/.project-memory/v1-backup/","/.project-memory/__pycache__/") if x not in old.splitlines()]
     if missing:replace(p,old.rstrip()+"\n\n# Project Memory local runtime\n"+"\n".join(missing)+"\n")
     launcher=root/"打开记忆页面.cmd"
-    launchtext="""@echo off
+    launchtext=r"""@echo off
 setlocal
 cd /d "%~dp0"
 where py >nul 2>nul
